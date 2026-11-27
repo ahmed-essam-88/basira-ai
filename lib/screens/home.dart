@@ -32,7 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Voice.i.speak(tr('أهلاً بك في بصيرة. اضغط الزر الكبير في الأعلى وتحدث. أو اختر من القائمة.', 'Welcome to Basira. Press the big button at the top and speak, or choose from the menu.'));
+      Voice.i.speak(tr('أهلاً بك في بصيرة. للتحدث: اضغط الزر الكبير في أعلى الشاشة، أو اضغط مطولاً في أي مكان فارغ، ثم قل أمرك مثل: كم الساعة، أو: وصلني لأقرب صيدلية. ولو تستخدم قارئ الشاشة، اسحب لليمين للتنقل بين الأزرار واضغط مرتين للفتح. في الطوارئ اختر زر الطوارئ الأحمر.', 'Welcome to Basira. To talk: press the big button at the top of the screen, or press and hold on any empty area, then say a command like: what time is it, or: take me to the nearest pharmacy. If you use a screen reader, swipe right to move between buttons and double tap to open. For emergencies use the red Emergency button.'));
     });
   }
 
@@ -72,7 +72,10 @@ class _HomeScreenState extends State<HomeScreen> {
       BigTile(icon: Icons.verified_user_rounded, label: tr('عن التطبيق والأمان', 'About and safety'), hint: tr('ما يعمل وما لا يعمل وتنبيهات الأمان', 'What works, limits, safety notes'), onTap: () => go(const AboutScreen())),
     ];
     return Scaffold(
-      body: SafeArea(
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onLongPress: _talk,
+        child: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: [
           Row(children: [
             ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset('assets/icon/icon_512.png', width: 64, height: 64, semanticLabel: tr('شعار بصيرة', 'Basira logo'))),
@@ -111,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 16),
           GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.05, children: tiles),
         ]),
+      ),
       ),
     );
   }
