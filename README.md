@@ -26,12 +26,13 @@ Legend: **works** = implemented, built by CI, not yet tested on real devices by 
 | Medicine box | limited | Reads package text and dates, safety disclaimer, medicine list + alarm via the phone clock. No dosing, no diagnosis. |
 | Navigation | limited | Where am I, nearest pharmacy/hospital/etc. (OSM), walking guidance with spoken turns (GPS), saved places, share location by SMS you confirm. No obstacle detection. Public transport: not done (no reliable free data). |
 | Emergency | works | Opens the dialer with 123 / 122 / 180 (Egypt) and your contacts; you press call. Location share by SMS you confirm. No silent calling. |
-| Phone control | limited | Flashlight, alarm, timer, settings shortcuts, calls/SMS via the system screens (you confirm), web search, WhatsApp open. Reading other apps' notifications, reading any screen and opening arbitrary apps by name need Android special services: **not done** yet. |
+| Phone control and other apps | limited | Flashlight, alarm, timer, settings shortcuts, calls/SMS via system screens (you confirm), web search. Open WhatsApp, Facebook, Messenger, YouTube, Telegram, Instagram, TikTok, Gmail, Maps, Chrome, Spotify, Anghami by voice (if installed). WhatsApp: prepares the message, **you choose the contact and press send**. Optional services you switch on yourself in Android settings: notification reading (reads app, title, text of new notifications since switch-on) and accessibility (reads the current screen aloud, back/home/scroll, presses a named button). The app refuses to press send, pay, delete or confirm. Android does not allow silent sending or acting in other apps without these services, and apps that block accessibility (banking, some secure screens) return no text. Not tested on a real phone yet. |
 | Notes, tasks, shopping list, diary, "where I put things" | works | Local SQLite. |
 | Weather, prayer times (Egyptian General Authority of Survey), exchange rates | works | Online only. |
 | Calculator, unit converter, money totals/change | works | Offline. |
 | Sound awareness (doorbell, siren, etc.) | not done | Needs an on-device audio model; planned, and it would never be presented as safety monitoring. |
 | Offline model manager, Whisper/Vosk/Piper | not done | ML Kit models are bundled/downloaded by Google Play services; heavy models (Whisper, Piper) are not shipped. |
+| Entertainment | works | Jokes, riddles, proverbs (built in, offline); music and Quran through a YouTube search. |
 | Education center, indoor beacons | not done | |
 
 ## Build
