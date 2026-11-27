@@ -29,6 +29,10 @@ android {
         versionName = flutter.versionName
     }
 
+    androidResources {
+        noCompress += "tflite"
+    }
+
     lint {
         checkReleaseBuilds = false
         abortOnError = false
@@ -42,6 +46,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+}
+
+dependencies {
+    implementation("org.tensorflow:tensorflow-lite-task-audio:0.4.4")
 }
 
 kotlin {

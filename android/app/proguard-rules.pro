@@ -8,3 +8,5 @@
 -dontwarn org.bouncycastle.**
 -dontwarn javax.xml.stream.**
 -keep class com.tom_roush.** { *; }
+-keep class org.tensorflow.** { *; }
+-dontwarn org.tensorflow.**

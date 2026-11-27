@@ -1,0 +1,115 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+import '../core/settings.dart';
+import '../core/voice.dart';
+import '../ui/widgets.dart';
+
+/// English (grade 1) Braille: letter -> dot numbers.
+const brailleDots = <String, String>{
+  'a': '1', 'b': '1 2', 'c': '1 4', 'd': '1 4 5', 'e': '1 5', 'f': '1 2 4', 'g': '1 2 4 5', 'h': '1 2 5', 'i': '2 4', 'j': '2 4 5',
+  'k': '1 3', 'l': '1 2 3', 'm': '1 3 4', 'n': '1 3 4 5', 'o': '1 3 5', 'p': '1 2 3 4', 'q': '1 2 3 4 5', 'r': '1 2 3 5', 's': '2 3 4',
+  't': '2 3 4 5', 'u': '1 3 6', 'v': '1 2 3 6', 'w': '2 4 5 6', 'x': '1 3 4 6', 'y': '1 3 4 5 6', 'z': '1 3 5 6',
+};
+
+class Lesson {
+  const Lesson(this.titleAr, this.titleEn, this.ar, this.en);
+  final String titleAr, titleEn, ar, en;
+}
+
+const lessons = <Lesson>[
+  Lesson(
+    'خلية برايل',
+    'The Braille cell',
+    'خلية برايل ست نقاط في عمودين. العمود الأيسر من أعلى لأسفل نقاط واحد واثنين وثلاثة. والعمود الأيمن نقاط أربعة وخمسة وستة. كل حرف هو توليفة من هذه النقاط.',
+    'A Braille cell has six dots in two columns. The left column from top to bottom is dots one, two and three. The right column is dots four, five and six. Every letter is a pattern of these dots.',
+  ),
+  Lesson(
+    'الأرقام في برايل',
+    'Numbers in Braille',
+    'الأرقام من واحد إلى تسعة والصفر تُكتب بنفس أشكال الحروف من إيه إلى جيه، بعد علامة الرقم وهي النقاط ثلاثة وأربعة وخمسة وستة.',
+    'The digits one to nine and zero use the same patterns as the letters a to j, after the number sign, which is dots three, four, five and six.',
+  ),
+  Lesson(
+    'إيماءات قارئ الشاشة (TalkBack)',
+    'Screen reader gestures (TalkBack)',
+    'اسحب لليمين للعنصر التالي، ولليسار للعنصر السابق. اضغط مرتين للتفعيل. المس واسحب لاستكشاف الشاشة. اسحب بإصبعين لأعلى أو لأسفل للتمرير. اضغط بإصبعين لإيقاف أو استئناف الكلام. هذه الإيماءات تخص نظام أندرويد وقد تختلف قليلاً حسب الجهاز.',
+    'Swipe right for the next item and left for the previous one. Double tap to activate. Touch and drag to explore the screen. Swipe up or down with two fingers to scroll. Tap with two fingers to pause or resume speech. These gestures belong to Android and may differ slightly by device.',
+  ),
+  Lesson(
+    'استخدام بصيرة بالصوت',
+    'Using Basira by voice',
+    'اضغط زر الميكروفون الكبير في الصفحة الرئيسية وقل أمراً. أمثلة: كم الساعة. الطقس. أقرب صيدلية. وصلني لـ وجهة. افتح واتساب. اقرأ الإشعارات. اقرأ الشاشة. نكتة. قل كرر لإعادة آخر جملة.',
+    'Press the big microphone on the home screen and say a command. Examples: what time is it. Weather. Nearest pharmacy. Take me to a place. Open WhatsApp. Read notifications. Read the screen. Tell me a joke. Say repeat to hear the last sentence again.',
+  ),
+];
+
+class LearnScreen extends StatelessWidget {
+  const LearnScreen({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      title: tr('التعلم', 'Learning'),
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        WideButton(icon: Icons.grid_view_rounded, label: tr('مدرب برايل: حرف بحرف', 'Braille trainer: letter by letter'), onTap: () => go2(context, const BrailleTrainer())),
+        const SizedBox(height: 10),
+        for (final l in lessons) ...[
+          WideButton(
+              icon: Icons.menu_book_rounded,
+              label: tr(l.titleAr, l.titleEn),
+              onTap: () {
+                Voice.i.speak(tr(l.ar, l.en));
+              }),
+          const SizedBox(height: 10),
+        ],
+        const SizedBox(height: 8),
+        Text(tr('برايل العربي غير مضاف بعد. المضاف هو برايل الإنجليزي (المستوى الأول).', 'Arabic Braille is not added yet. English grade 1 Braille is included.'), style: const TextStyle(fontSize: 15)),
+      ]),
+    );
+  }
+}
+
+void go2(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
+
+class BrailleTrainer extends StatefulWidget {
+  const BrailleTrainer({super.key});
+  @override
+  State<BrailleTrainer> createState() => _BrailleTrainerState();
+}
+
+class _BrailleTrainerState extends State<BrailleTrainer> {
+  String letter = 'a';
+  bool showDots = false;
+  final r = Random();
+
+  void _next() {
+    final keys = brailleDots.keys.toList();
+    setState(() {
+      letter = keys[r.nextInt(keys.length)];
+      showDots = false;
+    });
+    Voice.i.speak(tr('الحرف $letter. حاول تتذكر نقاطه ثم اضغط اكشف النقاط.', 'Letter $letter. Try to recall its dots, then press reveal.'));
+  }
+
+  void _reveal() {
+    setState(() => showDots = true);
+    Voice.i.speak(tr('الحرف $letter نقاطه: ${brailleDots[letter]}', 'Letter $letter has dots: ${brailleDots[letter]}'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      title: tr('مدرب برايل', 'Braille trainer'),
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Semantics(liveRegion: true, child: Text(showDots ? '${letter.toUpperCase()}: ${brailleDots[letter]}' : letter.toUpperCase(), style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
+        const SizedBox(height: 16),
+        WideButton(icon: Icons.skip_next_rounded, label: tr('حرف جديد', 'New letter'), onTap: _next),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.visibility_rounded, label: tr('اكشف النقاط', 'Reveal dots'), onTap: _reveal),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.list_rounded, label: tr('اقرأ الأبجدية كاملة', 'Read the whole alphabet'), onTap: () {
+          Voice.i.speak(brailleDots.entries.map((e) => '${e.key}: ${e.value}').join('. '));
+        }),
+      ]),
+    );
+  }
+}

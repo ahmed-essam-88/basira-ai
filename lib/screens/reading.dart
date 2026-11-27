@@ -101,7 +101,7 @@ class _ReadingScreenState extends State<ReadingScreen> {
         const SizedBox(height: 10),
         WideButton(icon: Icons.translate_rounded, label: tr('اقرأ صفحة عربية بالكاميرا (تجريبي)', 'Read an Arabic page with the camera (experimental)'), onTap: _arabic),
         const SizedBox(height: 10),
-        WideButton(icon: Icons.description_rounded, label: tr('افتح ملف TXT أو EPUB أو PDF', 'Open a TXT, EPUB or PDF file'), onTap: _file),
+        WideButton(icon: Icons.description_rounded, label: tr('افتح ملف TXT أو EPUB أو PDF أو DOCX', 'Open a TXT, EPUB, PDF or DOCX file'), onTap: _file),
         const SizedBox(height: 14),
         TextField(controller: ctl, minLines: 3, maxLines: 8, style: const TextStyle(fontSize: 18), decoration: InputDecoration(labelText: tr('الصق أو اكتب نصاً للقراءة', 'Paste or type text to read'))),
         const SizedBox(height: 8),

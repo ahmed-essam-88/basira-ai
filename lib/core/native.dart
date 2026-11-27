@@ -27,3 +27,30 @@ class Native {
   static Future<void> openAccSettings() => _call<bool>('openAccSettings');
   static Future<void> openNotifSettings() => _call<bool>('openNotifSettings');
 }
+
+/// Sound awareness bridge (YAMNet on device).
+class SoundNative {
+  static const _c = MethodChannel('basira/native');
+  static Future<bool> start() async {
+    try {
+      return (await _c.invokeMethod<bool>('soundStart')) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> stop() async {
+    try {
+      await _c.invokeMethod<bool>('soundStop');
+    } catch (_) {}
+  }
+
+  /// "Label:percent;Label:percent" for the last second, empty when quiet.
+  static Future<String> last() async {
+    try {
+      return (await _c.invokeMethod<String>('soundLast')) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+}

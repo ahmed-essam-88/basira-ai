@@ -8,6 +8,8 @@ import '../core/native.dart';
 import '../core/settings.dart';
 import '../core/voice.dart';
 import '../ui/widgets.dart';
+import 'learn.dart';
+import 'sound.dart';
 
 class AppInfo {
   const AppInfo(this.ar, this.en, this.pkg, this.keys);
@@ -166,6 +168,14 @@ void registerAppsCommands() {
       if (has(n, ['اغاني', 'اغنيه', 'موسيقي', 'music', 'song'])) {
         final q = after(raw, n, ['شغل اغنيه', 'شغل اغاني', 'شغل موسيقي', 'play music', 'play song', 'play']);
         return youtubeSearch(q.isEmpty ? tr('أغاني عربية', 'music') : q);
+      }
+      if (has(n, ['تنبيه الاصوات', 'الاصوات', 'sound awareness', 'listen for sounds'])) {
+        await go(const SoundScreen());
+        return tr('فتحت تنبيه الأصوات.', 'Opened sound awareness.');
+      }
+      if (has(n, ['برايل', 'braille', 'تعلم', 'learn'])) {
+        await go(const LearnScreen());
+        return tr('فتحت التعلم.', 'Opened learning.');
       }
       // reading other apps
       if (has(n, ['اشعارات', 'notifications'])) return readNotifications();

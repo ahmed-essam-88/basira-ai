@@ -8,10 +8,21 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var sound: SoundMonitor? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "basira/native").setMethodCallHandler { call, result ->
             when (call.method) {
+                "soundStart" -> {
+                    if (sound == null) sound = SoundMonitor(applicationContext)
+                    result.success(sound!!.start())
+                }
+                "soundStop" -> {
+                    sound?.stop()
+                    result.success(true)
+                }
+                "soundLast" -> result.success(sound?.last ?: "")
                 "notifications" -> result.success(BasiraNotifService.snapshot())
                 "accEnabled" -> result.success(BasiraAccService.instance != null)
                 "notifEnabled" -> {

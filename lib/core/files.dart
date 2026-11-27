@@ -52,6 +52,16 @@ class Files {
         }
         return (name, sb.toString());
       }
+      if (lower.endsWith('.docx')) {
+        final z = ZipDecoder().decodeBytes(bytes);
+        for (final e in z) {
+          if (e.isFile && e.name == 'word/document.xml') {
+            final xml = utf8.decode(e.content, allowMalformed: true).replaceAll('</w:p>', '\n');
+            return (name, _stripTags(xml));
+          }
+        }
+        return (tr('ملف Word غير صالح.', 'Invalid Word file.'), '');
+      }
       if (lower.endsWith('.pdf')) {
         final tmp = File('${Directory.systemTemp.path}/basira_read.pdf');
         await tmp.writeAsBytes(bytes);
@@ -61,7 +71,7 @@ class Files {
         }
         return (name, t);
       }
-      return (tr('نوع الملف غير مدعوم. المدعوم: TXT وEPUB وPDF.', 'Unsupported file type. Supported: TXT, EPUB, PDF.'), '');
+      return (tr('نوع الملف غير مدعوم. المدعوم: TXT وEPUB وPDF وDOCX.', 'Unsupported file type. Supported: TXT, EPUB, PDF, DOCX.'), '');
     } catch (_) {
       return (tr('تعذرت قراءة الملف.', 'Could not read the file.'), '');
     }
