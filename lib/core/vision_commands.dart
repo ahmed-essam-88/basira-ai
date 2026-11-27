@@ -1,6 +1,5 @@
 import '../screens/camera_screen.dart';
 import '../screens/reading.dart';
-import 'arabic.dart';
 import 'commands.dart';
 import 'settings.dart';
 
@@ -54,5 +53,3 @@ void registerVisionCommands() {
   ]);
 }
 
-// keep import used
-String _unused(String s) => normalize(s);

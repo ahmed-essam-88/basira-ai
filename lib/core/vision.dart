@@ -88,7 +88,6 @@ class Vision {
     final ar = Settings.i.ar;
     final img = await _decode(path);
     final w = img.width.toDouble();
-    final h = img.height.toDouble();
     final input = InputImage.fromFilePath(path);
 
     final det = ObjectDetector(options: ObjectDetectorOptions(mode: DetectionMode.single, classifyObjects: true, multipleObjects: true));
@@ -186,7 +185,7 @@ class Vision {
   Future<String> readText(String path) async {
     final rec = TextRecognizer(script: TextRecognitionScript.latin);
     try {
-      final r = await rec.recognizeText(InputImage.fromFilePath(path));
+      final r = await rec.processImage(InputImage.fromFilePath(path));
       return r.text.trim();
     } catch (_) {
       return '';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'core/commands.dart';
 import 'core/settings.dart';
 import 'core/vision_commands.dart';
+import 'screens/nav_screen.dart';
 import 'screens/home.dart';
 import 'ui/theme.dart';
 
@@ -9,6 +10,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Settings.i.load();
   registerVisionCommands();
+  registerNavCommands();
   ErrorWidget.builder = (d) => Material(
         color: Colors.transparent,
         child: Center(child: Text('Error: ${d.exceptionAsString()}', style: const TextStyle(color: Colors.orange, fontSize: 14))),

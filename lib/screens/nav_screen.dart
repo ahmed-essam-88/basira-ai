@@ -1,0 +1,360 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_compass/flutter_compass.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../core/commands.dart';
+import '../core/db.dart';
+import '../core/geo.dart';
+import '../core/settings.dart';
+import '../core/voice.dart';
+import '../ui/widgets.dart';
+import 'emergency.dart';
+
+Future<double?> heading() async {
+  try {
+    final s = FlutterCompass.events;
+    if (s == null) return null;
+    final e = await s.first.timeout(const Duration(seconds: 2));
+    return e.heading == null ? null : (e.heading! + 360) % 360;
+  } catch (_) {
+    return null;
+  }
+}
+
+const poiTypes = <String, List<String>>{
+  'amenity=pharmacy': ['صيدلية', 'pharmacy'],
+  'amenity=hospital': ['مستشفى', 'hospital'],
+  'amenity=clinic': ['عيادة', 'clinic'],
+  'amenity=school': ['مدرسة', 'school'],
+  'amenity=restaurant': ['مطعم', 'restaurant'],
+  'shop=supermarket': ['سوبر ماركت', 'supermarket'],
+  'amenity=atm': ['ماكينة صراف', 'ATM'],
+  'amenity=bank': ['بنك', 'bank'],
+  'amenity=place_of_worship': ['مسجد أو كنيسة', 'place of worship'],
+  'highway=bus_stop': ['موقف أتوبيس', 'bus stop'],
+  'amenity=police': ['قسم شرطة', 'police station'],
+};
+
+class NavScreen extends StatefulWidget {
+  const NavScreen({super.key, this.autoType});
+  final String? autoType;
+  @override
+  State<NavScreen> createState() => _NavScreenState();
+}
+
+class _NavScreenState extends State<NavScreen> {
+  bool busy = false;
+  String out = '';
+  final q = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.autoType != null) {
+        _nearby(widget.autoType!, go: true);
+      } else {
+        Voice.i.speak(tr('الملاحة. تنبيه: لا أحل محل العصا البيضاء، ولا تعبر الطريق بناءً على التطبيق وحده.', 'Navigation. Warning: I do not replace a white cane, and never cross a road based on the app alone.'));
+      }
+    });
+  }
+
+  Future<void> _say(String t) async {
+    if (mounted) setState(() => out = t);
+    await Voice.i.speak(t);
+  }
+
+  Future<void> _where() async {
+    setState(() => busy = true);
+    final p = await Geo.here();
+    if (p == null) {
+      if (mounted) setState(() => busy = false);
+      return _say(Geo.lastError);
+    }
+    final a = await Geo.address(p.latitude, p.longitude);
+    if (mounted) setState(() => busy = false);
+    await _say(a == null ? tr('موقعك: خط عرض ${p.latitude.toStringAsFixed(4)} وخط طول ${p.longitude.toStringAsFixed(4)}. الدقة حوالي ${p.accuracy.round()} متر.', 'Your position: latitude ${p.latitude.toStringAsFixed(4)}, longitude ${p.longitude.toStringAsFixed(4)}. Accuracy about ${p.accuracy.round()} meters.') : tr('أنت قرب: $a. الدقة حوالي ${p.accuracy.round()} متر.', 'You are near: $a. Accuracy about ${p.accuracy.round()} meters.'));
+  }
+
+  Future<void> _nearby(String tag, {bool go = false}) async {
+    setState(() => busy = true);
+    final names = poiTypes[tag]!;
+    final p = await Geo.here();
+    if (p == null) {
+      if (mounted) setState(() => busy = false);
+      return _say(Geo.lastError);
+    }
+    final list = await Geo.nearby(tag, p.latitude, p.longitude);
+    final h = await heading();
+    if (mounted) setState(() => busy = false);
+    final nm = Settings.i.ar ? names[0] : names[1];
+    if (list.isEmpty) {
+      return _say(tr('لم أجد $nm خلال ٢ كيلومتر، أو لا يوجد إنترنت.', 'No $nm found within 2 km, or there is no internet.'));
+    }
+    final parts = <String>[];
+    for (var i = 0; i < list.length && i < 4; i++) {
+      final pl = list[i];
+      final b = Geo.bearing(p.latitude, p.longitude, pl.lat, pl.lon);
+      parts.add('${i + 1}. ${pl.name}، ${Geo.meters(pl.dist)}، ${Geo.relative(b, h)}');
+    }
+    await _say(tr('أقرب $nm: ', 'Nearest $nm: ') + parts.join('. ') + tr('. المسافات بخط مستقيم.', '. Distances are straight-line.'));
+    if (go && mounted) {
+      await Voice.i.speak(tr('سأبدأ التوجيه إلى أقرب واحدة.', 'Starting guidance to the nearest one.'), interrupt: false);
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GuidanceScreen(dest: list.first)));
+    }
+  }
+
+  Future<void> _gotoSearch() async {
+    var text = q.text.trim();
+    if (text.isEmpty) {
+      final t = await Voice.i.listenOnce();
+      if (t == null) return _say(tr('قل اسم المكان.', 'Say the place name.'));
+      text = t;
+      q.text = t;
+    }
+    setState(() => busy = true);
+    final p = await Geo.here();
+    if (p == null) {
+      if (mounted) setState(() => busy = false);
+      return _say(Geo.lastError);
+    }
+    final pl = await Geo.search(text, p.latitude, p.longitude);
+    if (mounted) setState(() => busy = false);
+    if (pl == null) return _say(tr('لم أجد "$text".', 'Could not find "$text".'));
+    pl.dist = Geo.dist(p.latitude, p.longitude, pl.lat, pl.lon);
+    await _say(tr('وجدت ${pl.name} على بعد ${Geo.meters(pl.dist)}.', 'Found ${pl.name}, ${Geo.meters(pl.dist)} away.'));
+    if (mounted) await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GuidanceScreen(dest: pl)));
+  }
+
+  Future<void> _saveHere() async {
+    final p = await Geo.here();
+    if (p == null) return _say(Geo.lastError);
+    var name = q.text.trim();
+    if (name.isEmpty) {
+      await Voice.i.speak(tr('قل اسماً لهذا المكان.', 'Say a name for this place.'));
+      name = (await Voice.i.listenOnce()) ?? '';
+    }
+    if (name.isEmpty) return _say(tr('لم أحفظ لأنه لا يوجد اسم.', 'Not saved, no name given.'));
+    await Db.i.add(Item(kind: 'place', a: name, b: '${p.latitude},${p.longitude}'));
+    await _say(tr('حفظت المكان باسم $name.', 'Saved this place as $name.'));
+  }
+
+  Future<void> _share() async {
+    final p = await Geo.here();
+    if (p == null) return _say(Geo.lastError);
+    final cs = Settings.i.contacts;
+    if (cs.isEmpty) return _say(tr('أضف جهة اتصال طوارئ أولاً من شاشة الطوارئ.', 'Add an emergency contact first from the emergency screen.'));
+    final first = cs.first.split('|');
+    final msg = tr('موقعي الحالي: ', 'My current location: ') + Geo.osmLink(p.latitude, p.longitude);
+    await _say(tr('سأفتح رسالة إلى ${first.first} وفيها موقعك. اضغط إرسال بنفسك.', 'Opening a message to ${first.first} with your location. You press send yourself.'));
+    await sendSms(first[1], msg);
+  }
+
+  Future<void> _savedPlaces() async {
+    final items = await Db.i.list('place');
+    if (!mounted) return;
+    if (items.isEmpty) return _say(tr('لا توجد أماكن محفوظة.', 'No saved places.'));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => SavedPlaces(items: items)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      title: tr('الملاحة والموقع', 'Navigation'),
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        if (busy) const LinearProgressIndicator(),
+        Card(child: Padding(padding: const EdgeInsets.all(12), child: Text(tr('تنبيه أمان: GPS والبوصلة تقديرية وقد تخطئ عدة أمتار. لا أكتشف العوائق ولا أقول لك متى تعبر الطريق. استخدم العصا البيضاء أو مرافقاً.', 'Safety: GPS and compass are approximate and can be off by several meters. I do not detect obstacles and never tell you when to cross a road. Use your cane or a companion.'), style: const TextStyle(fontSize: 16)))),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.my_location_rounded, label: tr('أين أنا؟', 'Where am I?'), onTap: _where),
+        const SizedBox(height: 10),
+        for (final e in poiTypes.entries) ...[
+          WideButton(icon: Icons.near_me_rounded, label: '${tr('أقرب', 'Nearest')} ${Settings.i.ar ? e.value[0] : e.value[1]}', onTap: () => _nearby(e.key)),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 8),
+        TextField(controller: q, style: const TextStyle(fontSize: 18), decoration: InputDecoration(labelText: tr('اسم مكان أو عنوان', 'Place name or address'))),
+        const SizedBox(height: 8),
+        WideButton(icon: Icons.directions_walk_rounded, label: tr('وجّهني إلى مكان (سيراً)', 'Guide me to a place (walking)'), onTap: _gotoSearch),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.bookmark_add_rounded, label: tr('احفظ مكاني الحالي', 'Save my current place'), onTap: _saveHere),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.bookmarks_rounded, label: tr('أماكني المحفوظة', 'My saved places'), onTap: _savedPlaces),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.share_location_rounded, label: tr('أرسل موقعي لجهة طوارئ', 'Send my location to an emergency contact'), onTap: _share),
+        const SizedBox(height: 14),
+        Text(tr('الخرائط من OpenStreetMap (مجانية). المواصلات العامة غير متاحة لعدم وجود بيانات مجانية موثوقة لمصر.', 'Maps data from OpenStreetMap (free). Public transport is not available: no reliable free data for Egypt.'), style: const TextStyle(fontSize: 14)),
+        if (out.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Semantics(liveRegion: true, child: Text(out, style: const TextStyle(fontSize: 18)))),
+      ]),
+    );
+  }
+}
+
+class SavedPlaces extends StatelessWidget {
+  const SavedPlaces({super.key, required this.items});
+  final List<Item> items;
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      title: tr('أماكني المحفوظة', 'My saved places'),
+      child: ListView(children: [
+        for (final it in items)
+          ListTile(
+            minTileHeight: 68,
+            title: Text(it.a, style: const TextStyle(fontSize: 20)),
+            subtitle: Text(tr('اضغط للتوجيه إلى هنا', 'Tap to be guided here')),
+            onTap: () {
+              final ll = it.b.split(',');
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => GuidanceScreen(dest: Place(it.a, double.parse(ll[0]), double.parse(ll[1])))));
+            },
+          ),
+      ]),
+    );
+  }
+}
+
+/// Live walking guidance: announces turns and distance, arrival, using GPS and the compass.
+class GuidanceScreen extends StatefulWidget {
+  const GuidanceScreen({super.key, required this.dest});
+  final Place dest;
+  @override
+  State<GuidanceScreen> createState() => _GuidanceScreenState();
+}
+
+class _GuidanceScreenState extends State<GuidanceScreen> {
+  List<Step> steps = [];
+  int idx = 0;
+  StreamSubscription<Position>? sub;
+  String status = '';
+  bool arrived = false;
+  DateTime lastSpoke = DateTime.fromMillisecondsSinceEpoch(0);
+  double? lastDist;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  Future<void> _say(String t, {bool force = true}) async {
+    if (mounted) setState(() => status = t);
+    lastSpoke = DateTime.now();
+    await Voice.i.speak(t);
+  }
+
+  Future<void> _start() async {
+    final p = await Geo.here();
+    if (p == null) return _say(Geo.lastError);
+    final d = widget.dest;
+    final r = await Geo.route(p.latitude, p.longitude, d.lat, d.lon);
+    if (r == null || r.isEmpty) {
+      final b = Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
+      final dist = Geo.dist(p.latitude, p.longitude, d.lat, d.lon);
+      await _say(tr('لم أحصل على مسار مفصل (لا يوجد إنترنت أو الخدمة مشغولة). الوجهة ${Geo.meters(dist)} باتجاه ${Geo.compass(b)}. سأحدّثك بالاتجاه والمسافة أثناء مشيك.', 'No detailed route (offline or service busy). Destination is ${Geo.meters(dist)} to the ${Geo.compass(b)}. I will update direction and distance as you walk.'));
+    } else {
+      steps = r;
+      final total = r.fold<double>(0, (a, s) => a + s.meters);
+      await _say(tr('المسار إلى ${d.name}: حوالي ${Geo.meters(total)} سيراً. ${steps.first.text}. ثم ${steps.length > 1 ? Geo.meters(steps.first.meters) : ''}.', 'Route to ${d.name}: about ${Geo.meters(total)} on foot. ${steps.first.text}. ${steps.length > 1 ? 'Then ${Geo.meters(steps.first.meters)}.' : ''}'));
+    }
+    sub = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5)).listen(_onPos);
+  }
+
+  Future<void> _onPos(Position p) async {
+    if (arrived) return;
+    final d = widget.dest;
+    final toDest = Geo.dist(p.latitude, p.longitude, d.lat, d.lon);
+    if (toDest < 25) {
+      arrived = true;
+      await _say(tr('وصلت إلى ${d.name} تقريباً. الدقة حوالي ${p.accuracy.round()} متر.', 'You have arrived at ${d.name}, approximately. Accuracy about ${p.accuracy.round()} meters.'));
+      return;
+    }
+    if (steps.isNotEmpty && idx + 1 < steps.length) {
+      final nxt = steps[idx + 1];
+      final dn = Geo.dist(p.latitude, p.longitude, nxt.lat, nxt.lon);
+      if (dn < 25) {
+        idx++;
+        final after = idx + 1 < steps.length ? steps[idx + 1] : null;
+        await _say('${nxt.text}${after != null ? tr('. بعدها ${Geo.meters(nxt.meters)}', '. Then ${Geo.meters(nxt.meters)}') : ''}');
+        return;
+      }
+      if (dn < 60 && DateTime.now().difference(lastSpoke).inSeconds > 8) {
+        await _say(tr('بعد ${Geo.meters(dn)}: ${nxt.text}', 'In ${Geo.meters(dn)}: ${nxt.text}'));
+        return;
+      }
+    }
+    if (DateTime.now().difference(lastSpoke).inSeconds > 25) {
+      final h = await heading();
+      final b = Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
+      await _say(tr('باقي ${Geo.meters(toDest)}. الوجهة ${Geo.relative(b, h)}.', '${Geo.meters(toDest)} left. Destination is ${Geo.relative(b, h)}.'));
+    }
+    lastDist = toDest;
+  }
+
+  @override
+  void dispose() {
+    sub?.cancel();
+    Voice.i.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppPage(
+      title: widget.dest.name,
+      child: ListView(padding: const EdgeInsets.all(16), children: [
+        Semantics(liveRegion: true, child: Text(status.isEmpty ? tr('جاري تحديد المسار...', 'Preparing route...') : status, style: const TextStyle(fontSize: 24, height: 1.6))),
+        const SizedBox(height: 16),
+        WideButton(icon: Icons.replay_rounded, label: tr('كرر آخر توجيه', 'Repeat last instruction'), onTap: () => Voice.i.speak(status)),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.my_location_rounded, label: tr('كم باقي؟', 'How far is left?'), onTap: () async {
+          final p = await Geo.here();
+          if (p == null) return;
+          final h = await heading();
+          final b = Geo.bearing(p.latitude, p.longitude, widget.dest.lat, widget.dest.lon);
+          _say(tr('باقي ${Geo.meters(Geo.dist(p.latitude, p.longitude, widget.dest.lat, widget.dest.lon))}. الوجهة ${Geo.relative(b, h)}.', '${Geo.meters(Geo.dist(p.latitude, p.longitude, widget.dest.lat, widget.dest.lon))} left. Destination is ${Geo.relative(b, h)}.'));
+        }),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.map_rounded, label: tr('افتح في تطبيق الخرائط', 'Open in a maps app'), onTap: () => launchUrl(Uri.parse('geo:${widget.dest.lat},${widget.dest.lon}?q=${widget.dest.lat},${widget.dest.lon}(${Uri.encodeComponent(widget.dest.name)})'))),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.stop_circle_rounded, danger: true, label: tr('إنهاء التوجيه', 'Stop guidance'), onTap: () => Navigator.pop(context)),
+        const SizedBox(height: 16),
+        Text(tr('هذا توجيه تقريبي. انتبه للمحيط ولا تعبر الطريق اعتماداً على التطبيق.', 'This guidance is approximate. Stay aware of your surroundings and do not cross roads based on the app.'), style: const TextStyle(fontSize: 14)),
+      ]),
+    );
+  }
+}
+
+void registerNavCommands() {
+  extraHandlers.addAll([
+    (raw, n) async {
+      if (has(n, ['اقرب', 'nearest', 'nearby', 'closest', 'near me'])) {
+        const map = {
+          'صيدليه': 'amenity=pharmacy', 'pharmacy': 'amenity=pharmacy', 'مستشفي': 'amenity=hospital', 'hospital': 'amenity=hospital',
+          'عياده': 'amenity=clinic', 'clinic': 'amenity=clinic', 'مدرسه': 'amenity=school', 'school': 'amenity=school', 'مطعم': 'amenity=restaurant',
+          'restaurant': 'amenity=restaurant', 'سوبر': 'shop=supermarket', 'supermarket': 'shop=supermarket', 'ماكينه': 'amenity=atm', 'atm': 'amenity=atm',
+          'بنك': 'amenity=bank', 'bank': 'amenity=bank', 'مسجد': 'amenity=place_of_worship', 'mosque': 'amenity=place_of_worship', 'كنيسه': 'amenity=place_of_worship',
+          'موقف': 'highway=bus_stop', 'bus stop': 'highway=bus_stop', 'شرطه': 'amenity=police', 'police': 'amenity=police',
+        };
+        for (final e in map.entries) {
+          if (n.contains(e.key)) {
+            await go(NavScreen(autoType: e.value));
+            return '';
+          }
+        }
+      }
+      if (has(n, ['اروح', 'وصلني', 'وجهني', 'اوصل', 'navigate', 'take me', 'guide me', 'directions'])) {
+        await go(const NavScreen());
+        return tr('فتحت الملاحة. اكتب أو قل اسم المكان.', 'Opened navigation. Type or say the place name.');
+      }
+      if (has(n, ['اين انا', 'انا فين', 'موقعي', 'where am i', 'my location', 'current location'])) {
+        await go(const NavScreen());
+        return '';
+      }
+      if (has(n, ['الملاحه', 'خريطه', 'navigation', 'map'])) {
+        await go(const NavScreen());
+        return tr('فتحت الملاحة.', 'Opened navigation.');
+      }
+      return null;
+    },
+  ]);
+}
