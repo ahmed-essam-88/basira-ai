@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/arabic.dart';
 import '../core/commands.dart';
 import '../core/db.dart';
 import '../core/geo.dart';
@@ -213,6 +214,18 @@ class SavedPlaces extends StatelessWidget {
   }
 }
 
+/// Spoken correction so the user faces [bearing] given the phone [h]eading. Empty when no compass.
+String turnCue(double bearing, double? h) {
+  if (h == null) return '';
+  final d = (bearing - h + 540) % 360 - 180;
+  final a = d.abs();
+  final right = d > 0;
+  if (a < 20) return tr('اتجاهك صحيح، امشِ للأمام.', 'You are facing the right way, walk ahead.');
+  if (a < 60) return right ? tr('لف قليلاً لليمين.', 'Turn slightly right.') : tr('لف قليلاً لليسار.', 'Turn slightly left.');
+  if (a < 135) return right ? tr('لف لليمين.', 'Turn right.') : tr('لف لليسار.', 'Turn left.');
+  return right ? tr('لف للخلف من ناحية اليمين.', 'Turn around, to your right.') : tr('لف للخلف من ناحية اليسار.', 'Turn around, to your left.');
+}
+
 /// Live walking guidance: announces turns and distance, arrival, using GPS and the compass.
 class GuidanceScreen extends StatefulWidget {
   const GuidanceScreen({super.key, required this.dest});
@@ -229,10 +242,18 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
   bool arrived = false;
   DateTime lastSpoke = DateTime.fromMillisecondsSinceEpoch(0);
   double? lastDist;
+  double? curH;
+  StreamSubscription<CompassEvent>? compassSub;
+  int offCount = 0;
+  DateTime lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime lastCue = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
     super.initState();
+    compassSub = FlutterCompass.events?.listen((e) {
+      if (e.heading != null) curH = (e.heading! + 360) % 360;
+    });
     _start();
   }
 
@@ -256,6 +277,11 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
       final total = r.fold<double>(0, (a, s) => a + s.meters);
       await _say(tr('المسار إلى ${d.name}: حوالي ${Geo.meters(total)} سيراً. ${steps.first.text}. ثم ${steps.length > 1 ? Geo.meters(steps.first.meters) : ''}.', 'Route to ${d.name}: about ${Geo.meters(total)} on foot. ${steps.first.text}. ${steps.length > 1 ? 'Then ${Geo.meters(steps.first.meters)}.' : ''}'));
     }
+    final h0 = curH ?? await heading();
+    final tgt = steps.length > 1 ? steps[1] : null;
+    final b0 = tgt != null ? Geo.bearing(p.latitude, p.longitude, tgt.lat, tgt.lon) : Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
+    final c0 = turnCue(b0, h0);
+    if (c0.isNotEmpty) await _say(c0);
     sub = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5)).listen(_onPos);
   }
 
@@ -267,6 +293,15 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
       arrived = true;
       await _say(tr('وصلت إلى ${d.name} تقريباً. الدقة حوالي ${p.accuracy.round()} متر.', 'You have arrived at ${d.name}, approximately. Accuracy about ${p.accuracy.round()} meters.'));
       return;
+    }
+    if (Geo.routeLine.isNotEmpty && p.accuracy < 35) {
+      offCount = Geo.distToLine(p.latitude, p.longitude) > 45 ? offCount + 1 : 0;
+      if (offCount >= 3 && DateTime.now().difference(lastReroute).inSeconds > 25) {
+        offCount = 0;
+        lastReroute = DateTime.now();
+        await _reroute(p);
+        return;
+      }
     }
     if (steps.isNotEmpty && idx + 1 < steps.length) {
       final nxt = steps[idx + 1];
@@ -282,6 +317,16 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
         return;
       }
     }
+    if (curH != null && p.speed > 0.4 && DateTime.now().difference(lastCue).inSeconds >= 8 && DateTime.now().difference(lastSpoke).inSeconds >= 5) {
+      final tp = (idx + 1 < steps.length) ? steps[idx + 1] : null;
+      final bt = tp != null ? Geo.bearing(p.latitude, p.longitude, tp.lat, tp.lon) : Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
+      final diff = ((bt - curH! + 540) % 360 - 180).abs();
+      if (diff > 45) {
+        lastCue = DateTime.now();
+        await _say(turnCue(bt, curH));
+        return;
+      }
+    }
     if (DateTime.now().difference(lastSpoke).inSeconds > 25) {
       final h = await heading();
       final b = Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
@@ -290,8 +335,25 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
     lastDist = toDest;
   }
 
+  Future<void> _reroute(Position p) async {
+    final d = widget.dest;
+    await _say(tr('خرجت عن المسار. أعيد حساب المسار.', 'You left the route. Recalculating.'));
+    final r = await Geo.route(p.latitude, p.longitude, d.lat, d.lon);
+    if (r != null && r.isNotEmpty) {
+      steps = r;
+      idx = 0;
+      final nx = steps.length > 1 ? steps[1] : null;
+      final b = nx != null ? Geo.bearing(p.latitude, p.longitude, nx.lat, nx.lon) : Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
+      await _say('${steps.first.text}. ${turnCue(b, curH ?? await heading())}');
+    } else {
+      final b = Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
+      await _say(tr('لم أستطع إعادة حساب المسار. الوجهة ${Geo.relative(b, curH)}، على بعد ${Geo.meters(Geo.dist(p.latitude, p.longitude, d.lat, d.lon))}.', 'Could not recalculate. Destination is ${Geo.relative(b, curH)}, ${Geo.meters(Geo.dist(p.latitude, p.longitude, d.lat, d.lon))} away.'));
+    }
+  }
+
   @override
   void dispose() {
+    compassSub?.cancel();
     sub?.cancel();
     Voice.i.stop();
     super.dispose();
@@ -318,7 +380,7 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
         const SizedBox(height: 10),
         WideButton(icon: Icons.stop_circle_rounded, danger: true, label: tr('إنهاء التوجيه', 'Stop guidance'), onTap: () => Navigator.pop(context)),
         const SizedBox(height: 16),
-        Text(tr('هذا توجيه تقريبي. انتبه للمحيط ولا تعبر الطريق اعتماداً على التطبيق.', 'This guidance is approximate. Stay aware of your surroundings and do not cross roads based on the app.'), style: const TextStyle(fontSize: 14)),
+        Text(tr('هذا توجيه تقريبي ولا يكشف العوائق. البوصلة تحتاج الموبايل ثابتاً في يدك وأفقياً. لا تعبر الطريق اعتماداً على التطبيق، واستخدم العصا أو مرافقاً.', 'This guidance is approximate and does not detect obstacles. The compass needs the phone held steady and flat in your hand. Do not cross roads based on the app; use your cane or a companion.'), style: const TextStyle(fontSize: 14)),
       ]),
     );
   }
@@ -340,6 +402,29 @@ void registerNavCommands() {
             await go(NavScreen(autoType: e.value));
             return '';
           }
+        }
+      }
+      if (has(n, ['وصلني', 'خدني', 'عايز اروح', 'اريد ان اذهب', 'اروح', 'navigate to', 'take me to', 'guide me to', 'directions to', 'go to'])) {
+        var dest = after(raw, n, ['وصلني الي', 'وصلني ل', 'وصلني', 'خدني الي', 'خدني ل', 'خدني', 'عايز اروح ل', 'عايز اروح', 'اروح الي', 'اروح ل', 'اروح', 'navigate to', 'take me to', 'guide me to', 'directions to', 'go to']);
+        dest = dest.replaceAll(RegExp(r'^(الي|الى|ل|to)\s+'), '').trim();
+        if (dest.isNotEmpty) {
+          final p = await Geo.here();
+          if (p == null) return Geo.lastError;
+          Place? pl;
+          for (final it in await Db.i.list('place')) {
+            if (normalize(it.a).contains(normalize(dest)) || normalize(dest).contains(normalize(it.a))) {
+              final c = it.b.split(',');
+              if (c.length == 2) pl = Place(it.a, double.parse(c[0]), double.parse(c[1]));
+              break;
+            }
+          }
+          pl ??= await Geo.search(dest, p.latitude, p.longitude);
+          if (pl == null) return tr('لم أجد "$dest". قل اسماً أوضح مع المنطقة.', 'I could not find "$dest". Say a clearer name with the area.');
+          final dd = Geo.dist(p.latitude, p.longitude, pl.lat, pl.lon);
+          if (dd > 20000) return tr('${pl.name} بعيدة جداً: ${Geo.meters(dd)}. التوجيه سيراً للمسافات القصيرة فقط. قل اسماً أقرب.', '${pl.name} is too far: ${Geo.meters(dd)}. Walking guidance is for short distances. Say a closer place.');
+          await Voice.i.speak(tr('وجدت ${pl.name} على بعد ${Geo.meters(dd)}. أبدأ التوجيه. تذكر: التطبيق تقريبي ولا يكشف العوائق، استخدم العصا.', 'Found ${pl.name}, ${Geo.meters(dd)} away. Starting guidance. Remember: approximate, no obstacle detection, use your cane.'));
+          await go(GuidanceScreen(dest: pl));
+          return '';
         }
       }
       if (has(n, ['اروح', 'وصلني', 'وجهني', 'اوصل', 'navigate', 'take me', 'guide me', 'directions'])) {

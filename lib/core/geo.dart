@@ -21,6 +21,29 @@ class RouteStep {
 }
 
 class Geo {
+  /// Route polyline from the last routing call, as [lat, lon] pairs. Used for off-route detection.
+  static List<List<double>> routeLine = [];
+
+  /// Distance in meters from a point to the stored route line (equirectangular approximation).
+  static double distToLine(double lat, double lon) {
+    if (routeLine.length < 2) return 0;
+    final kx = math.cos(rad(lat)) * 111320.0;
+    const ky = 110540.0;
+    var best = double.infinity;
+    for (var i = 0; i + 1 < routeLine.length; i++) {
+      final ax = (routeLine[i][1] - lon) * kx, ay = (routeLine[i][0] - lat) * ky;
+      final bx = (routeLine[i + 1][1] - lon) * kx, by = (routeLine[i + 1][0] - lat) * ky;
+      final dx = bx - ax, dy = by - ay;
+      final l2 = dx * dx + dy * dy;
+      var t = l2 == 0 ? 0.0 : (-(ax * dx + ay * dy) / l2);
+      t = t.clamp(0.0, 1.0);
+      final px = ax + t * dx, py = ay + t * dy;
+      final d = math.sqrt(px * px + py * py);
+      if (d < best) best = d;
+    }
+    return best;
+  }
+
   /// Current GPS fix, or null with a spoken-friendly reason in [lastError].
   static String lastError = '';
   static Future<Position?> here() async {
@@ -123,10 +146,16 @@ class Geo {
   /// Walking route from routing.openstreetmap.de (OSRM, free, best effort).
   static Future<List<RouteStep>?> route(double la1, double lo1, double la2, double lo2) async {
     try {
-      final r = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-foot/route/v1/foot/$lo1,$la1;$lo2,$la2?overview=false&steps=true'), headers: _ua).timeout(const Duration(seconds: 20));
+      final r = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-foot/route/v1/foot/$lo1,$la1;$lo2,$la2?overview=full&geometries=geojson&steps=true'), headers: _ua).timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) return null;
       final m = jsonDecode(r.body) as Map<String, dynamic>;
-      final legs = ((m['routes'] as List).first as Map<String, dynamic>)['legs'] as List;
+      final route0 = (m['routes'] as List).first as Map<String, dynamic>;
+      final legs = route0['legs'] as List;
+      try {
+        routeLine = [for (final c in ((route0['geometry'] as Map<String, dynamic>)['coordinates'] as List)) [((c as List)[1] as num).toDouble(), (c[0] as num).toDouble()]];
+      } catch (_) {
+        routeLine = [];
+      }
       final steps = <RouteStep>[];
       for (final st in (legs.first as Map<String, dynamic>)['steps'] as List) {
         final s = st as Map<String, dynamic>;
