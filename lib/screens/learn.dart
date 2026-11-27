@@ -11,6 +11,23 @@ const brailleDots = <String, String>{
   't': '2 3 4 5', 'u': '1 3 6', 'v': '1 2 3 6', 'w': '2 4 5 6', 'x': '1 3 4 6', 'y': '1 3 4 5 6', 'z': '1 3 5 6',
 };
 
+/// Arabic Braille (unified), letters from https://en.wikipedia.org/wiki/Arabic_Braille
+const arabicBrailleChars = <String, String>{
+  'ا': '⠁', 'ب': '⠃', 'ت': '⠞', 'ث': '⠹', 'ج': '⠚', 'ح': '⠱', 'خ': '⠭', 'د': '⠙', 'ذ': '⠮', 'ر': '⠗',
+  'ز': '⠵', 'س': '⠎', 'ش': '⠩', 'ص': '⠯', 'ض': '⠫', 'ط': '⠾', 'ظ': '⠿', 'ع': '⠷', 'غ': '⠣', 'ف': '⠋',
+  'ق': '⠟', 'ك': '⠅', 'ل': '⠇', 'م': '⠍', 'ن': '⠝', 'ه': '⠓', 'و': '⠺', 'ي': '⠊', 'ى': '⠕', 'ة': '⠡',
+};
+
+/// Dot numbers (1..6) of a Unicode Braille pattern character.
+String dotsOf(String ch) {
+  final v = ch.codeUnitAt(0) - 0x2800;
+  final d = <int>[];
+  for (var i = 0; i < 6; i++) {
+    if (v & (1 << i) != 0) d.add(i + 1);
+  }
+  return d.join(' ');
+}
+
 class Lesson {
   const Lesson(this.titleAr, this.titleEn, this.ar, this.en);
   final String titleAr, titleEn, ar, en;
@@ -50,7 +67,9 @@ class LearnScreen extends StatelessWidget {
     return AppPage(
       title: tr('التعلم', 'Learning'),
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        WideButton(icon: Icons.grid_view_rounded, label: tr('مدرب برايل: حرف بحرف', 'Braille trainer: letter by letter'), onTap: () => go2(context, const BrailleTrainer())),
+        WideButton(icon: Icons.grid_view_rounded, label: tr('مدرب برايل الإنجليزي', 'English Braille trainer'), onTap: () => go2(context, const BrailleTrainer())),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.translate_rounded, label: tr('مدرب برايل العربي', 'Arabic Braille trainer'), onTap: () => go2(context, const BrailleTrainer(arabic: true))),
         const SizedBox(height: 10),
         for (final l in lessons) ...[
           WideButton(
@@ -62,7 +81,7 @@ class LearnScreen extends StatelessWidget {
           const SizedBox(height: 10),
         ],
         const SizedBox(height: 8),
-        Text(tr('برايل العربي غير مضاف بعد. المضاف هو برايل الإنجليزي (المستوى الأول).', 'Arabic Braille is not added yet. English grade 1 Braille is included.'), style: const TextStyle(fontSize: 15)),
+        Text(tr('المضاف: حروف برايل العربي الموحد وبرايل الإنجليزي (المستوى الأول). الاختصارات والتشكيل غير مضافة. المصدر: ويكيبيديا، برايل العربي.', 'Included: unified Arabic Braille letters and English grade 1 Braille. Contractions and vowel marks are not included. Source: Wikipedia, Arabic Braille.'), style: const TextStyle(fontSize: 15)),
       ]),
     );
   }
@@ -71,18 +90,20 @@ class LearnScreen extends StatelessWidget {
 void go2(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 
 class BrailleTrainer extends StatefulWidget {
-  const BrailleTrainer({super.key});
+  const BrailleTrainer({super.key, this.arabic = false});
+  final bool arabic;
   @override
   State<BrailleTrainer> createState() => _BrailleTrainerState();
 }
 
 class _BrailleTrainerState extends State<BrailleTrainer> {
-  String letter = 'a';
+  late String letter = widget.arabic ? 'ا' : 'a';
+  String dots(String l) => widget.arabic ? dotsOf(arabicBrailleChars[l]!) : brailleDots[l]!;
   bool showDots = false;
   final r = Random();
 
   void _next() {
-    final keys = brailleDots.keys.toList();
+    final keys = (widget.arabic ? arabicBrailleChars.keys : brailleDots.keys).toList();
     setState(() {
       letter = keys[r.nextInt(keys.length)];
       showDots = false;
@@ -92,7 +113,7 @@ class _BrailleTrainerState extends State<BrailleTrainer> {
 
   void _reveal() {
     setState(() => showDots = true);
-    Voice.i.speak(tr('الحرف $letter نقاطه: ${brailleDots[letter]}', 'Letter $letter has dots: ${brailleDots[letter]}'));
+    Voice.i.speak(tr('الحرف $letter نقاطه: ${dots(letter)}', 'Letter $letter has dots: ${dots(letter)}'));
   }
 
   @override
@@ -100,14 +121,14 @@ class _BrailleTrainerState extends State<BrailleTrainer> {
     return AppPage(
       title: tr('مدرب برايل', 'Braille trainer'),
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        Semantics(liveRegion: true, child: Text(showDots ? '${letter.toUpperCase()}: ${brailleDots[letter]}' : letter.toUpperCase(), style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
+        Semantics(liveRegion: true, child: Text(showDots ? '${letter.toUpperCase()}: ${dots(letter)}' : letter.toUpperCase(), style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800), textAlign: TextAlign.center)),
         const SizedBox(height: 16),
         WideButton(icon: Icons.skip_next_rounded, label: tr('حرف جديد', 'New letter'), onTap: _next),
         const SizedBox(height: 10),
         WideButton(icon: Icons.visibility_rounded, label: tr('اكشف النقاط', 'Reveal dots'), onTap: _reveal),
         const SizedBox(height: 10),
         WideButton(icon: Icons.list_rounded, label: tr('اقرأ الأبجدية كاملة', 'Read the whole alphabet'), onTap: () {
-          Voice.i.speak(brailleDots.entries.map((e) => '${e.key}: ${e.value}').join('. '));
+          Voice.i.speak((widget.arabic ? arabicBrailleChars.keys : brailleDots.keys).map((k) => '$k: ${dots(k)}').join('. '));
         }),
       ]),
     );
