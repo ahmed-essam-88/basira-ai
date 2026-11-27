@@ -87,8 +87,8 @@ void toast(BuildContext c, String m) {
 }
 
 /// Standard scaffold with an accessible back button.
-class Page extends StatelessWidget {
-  const Page({super.key, required this.title, required this.child, this.actions, this.fab});
+class AppPage extends StatelessWidget {
+  const AppPage({super.key, required this.title, required this.child, this.actions, this.fab});
   final String title;
   final Widget child;
   final List<Widget>? actions;

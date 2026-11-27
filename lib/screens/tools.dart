@@ -23,7 +23,7 @@ class ToolsScreen extends StatelessWidget {
       BigTile(icon: Icons.swap_horiz_rounded, label: tr('محول الوحدات', 'Unit converter'), hint: tr('طول ووزن وحجم وحرارة', 'Length, weight, volume, temperature'), onTap: () => go(const ConverterScreen())),
       BigTile(icon: Icons.phone_android_rounded, label: tr('حالة الجهاز', 'Device status'), hint: tr('الوقت والبطارية والإنترنت', 'Time, battery, internet'), onTap: () => go(const StatusScreen())),
     ];
-    return Page(
+    return AppPage(
       title: tr('الأدوات', 'Tools'),
       child: GridView.count(padding: const EdgeInsets.all(14), crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.05, children: items),
     );
@@ -105,7 +105,7 @@ class _ListScreenState extends State<ListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Page(
+    return AppPage(
       title: title,
       actions: [
         IconButton(tooltip: tr('اقرأ الكل', 'Read all'), icon: const Icon(Icons.volume_up_rounded, size: 30), onPressed: _readAll),
@@ -197,7 +197,7 @@ class _CalcScreenState extends State<CalcScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Page(
+    return AppPage(
       title: tr('حاسبة', 'Calculator'),
       child: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: ctl, style: const TextStyle(fontSize: 22), decoration: InputDecoration(hintText: tr('مثلاً: 12 × 4 + 3', 'e.g. 12 * 4 + 3')), onSubmitted: _go),
@@ -256,7 +256,7 @@ class _ConverterScreenState extends State<ConverterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Page(
+    return AppPage(
       title: tr('محول الوحدات', 'Unit converter'),
       child: ListView(padding: const EdgeInsets.all(16), children: [
         TextField(controller: ctl, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(fontSize: 22), decoration: InputDecoration(labelText: tr('القيمة', 'Value'))),
@@ -292,7 +292,7 @@ class StatusScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Page(
+    return AppPage(
       title: tr('حالة الجهاز', 'Device status'),
       child: FutureBuilder<String>(
         future: _read(),

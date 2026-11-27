@@ -27,7 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Page(
+    return AppPage(
       title: tr('الإعدادات', 'Settings'),
       child: ListView(padding: const EdgeInsets.all(16), children: [
         SwitchListTile(

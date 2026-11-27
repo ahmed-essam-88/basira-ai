@@ -12,9 +12,12 @@ class AboutScreen extends StatelessWidget {
       ['✔', tr('المساعد الصوتي والأوامر (عربي/إنجليزي)', 'Voice assistant and commands (Arabic/English)'), tr('يعتمد على خدمة Google للكلام في هاتفك', 'Uses your phone Google speech service')],
       ['✔', tr('ملاحظات، مهام، تسوق، مذكرات، أين وضعت أغراضي', 'Notes, tasks, shopping, diary, where I put things'), tr('محلية على الجهاز', 'Stored on device')],
       ['✔', tr('حاسبة ومحول وحدات وحالة الجهاز', 'Calculator, unit converter, device status'), ''],
+      ['◐', tr('الكاميرا: وصف الأجسام ومكانها، البحث عن شيء، الألوان، الباركود والمنتج (Open Food Facts)', 'Camera: objects and position, find object, colours, barcode and product (Open Food Facts)'), tr('بالتصوير (صورة ثابتة) وليس بثاً مباشراً. تقديرات وليست مضمونة', 'Photo based, not live video. Estimates, not guaranteed')],
+      ['◐', tr('قراءة النص: إنجليزي وأرقام وتواريخ', 'Text reading: English, digits, dates'), tr('العربي غير متاح بعد', 'Arabic not available yet')],
+      ['◐', tr('العملة: تخمين الفئة فقط', 'Banknote: denomination guess only'), tr('لا يتحقق من أصالة الورقة', 'Does not verify authenticity')],
       ['✔', tr('الطوارئ: فتح الاتصال بـ 123/122/180 وجهات اتصالك', 'Emergency: opens dialer for 123/122/180 and your contacts'), tr('أنت تضغط اتصال بنفسك', 'You press call yourself')],
     ];
-    return Page(
+    return AppPage(
       title: tr('عن التطبيق والأمان', 'About and safety'),
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text(tr('بصيرة ليست بديلاً عن العصا البيضاء أو كلب الإرشاد. لا تعتمد على التطبيق وحده لعبور الطريق أو لاكتشاف العوائق. تقديرات الكاميرا والـ GPS قد تكون خاطئة. لا يشخّص أمراضاً ولا يصف أدوية. لم يُختبر التطبيق بعد مع مستخدمين مكفوفين، فلا ندّعي أنه متاح بالكامل.',

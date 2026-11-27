@@ -54,7 +54,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Page(
+    return AppPage(
       title: tr('المساعد الصوتي', 'Voice assistant'),
       child: Column(children: [
         Expanded(

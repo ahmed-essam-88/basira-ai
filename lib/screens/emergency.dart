@@ -41,7 +41,7 @@ class _EmergencyScreenState extends State<EmergencyScreen> {
   @override
   Widget build(BuildContext context) {
     final s = Settings.i;
-    return Page(
+    return AppPage(
       title: tr('الطوارئ', 'Emergency'),
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Semantics(
