@@ -20,7 +20,7 @@ Legend: **works** = implemented, built by CI, not yet tested on real devices by 
 | Find an object ("where are my keys") | limited | Photo based, only for objects ML Kit can label. |
 | Colours | works | Centre of the photo, named in Arabic/English. |
 | Text reading (OCR) | limited | English, digits, dates: ML Kit. Arabic: Tesseract `ara` model bundled in the app (offline), button marked experimental; accuracy on phone photos is unknown until tested, handwriting and decorative fonts will fail. |
-| Reading centre (history, paragraph navigation, resume position, speed) | works | Camera/gallery/pasted text, and TXT, EPUB and PDF files (PDFs that are only scanned images have no text: photograph them instead). DOCX not done. |
+| Reading centre (history, paragraph navigation, resume position, speed) | works | Camera/gallery/pasted text, and TXT, EPUB, DOCX and PDF files (PDFs that are only scanned images have no text: photograph them instead). |
 | Barcode/QR + product info | limited | ML Kit scans; product lookup from Open Food Facts (coverage in Egypt is partial, needs internet). |
 | Banknotes | limited | Guess from printed digits only; never authenticates. Coins: not done. |
 | Medicine box | limited | Reads package text and dates, safety disclaimer, medicine list + alarm via the phone clock. No dosing, no diagnosis. |
@@ -30,10 +30,13 @@ Legend: **works** = implemented, built by CI, not yet tested on real devices by 
 | Notes, tasks, shopping list, diary, "where I put things" | works | Local SQLite. |
 | Weather, prayer times (Egyptian General Authority of Survey), exchange rates | works | Online only. |
 | Calculator, unit converter, money totals/change | works | Offline. |
-| Sound awareness (doorbell, siren, etc.) | not done | Needs an on-device audio model; planned, and it would never be presented as safety monitoring. |
-| Offline model manager, Whisper/Vosk/Piper | not done | ML Kit models are bundled/downloaded by Google Play services; heavy models (Whisper, Piper) are not shipped. |
+| Sound awareness (doorbell, knock, siren, smoke/fire alarm, car horn, baby cry, phone ring, dog, glass) | limited | YAMNet on device (TensorFlow Lite), mic only, no audio leaves the phone. Works only while its screen is open (no background service), can be wrong or miss sounds, not a safety monitor. |
+| Offline model manager | limited | Screen lists the bundled models (ML Kit, Tesseract Arabic, YAMNet) and downloads or deletes the Arabic translation model. Whisper, Vosk and Piper are not included (size, device power); the phone's own speech service is used. |
 | Entertainment | works | Jokes, riddles, proverbs (built in, offline); music and Quran through a YouTube search. |
-| Education center, indoor beacons | not done | |
+| Learning | limited | English grade 1 Braille trainer, Braille cell and numbers lessons, TalkBack gesture lesson, voice usage lesson. Arabic Braille and a full curriculum: not done. Indoor beacons: not done. |
+
+## Navigation safety behaviour
+Before guidance starts the app speaks that it is approximate, has no obstacle or street-crossing guidance, does not replace a cane, guide dog or companion, and is untested with blind users (`limitsLine()` in `lib/screens/nav_screen.dart`). Directions pause with a spoken message when GPS accuracy is worse than 50 m or the fix is older than 15 s, when no fix arrives for 25 s, when location or permission is lost, and compass cues are withheld when the compass is silent. Say "stop" via the mic button on the guidance screen or press Stop guidance to end it. Guidance runs only while the app is open.
 
 ## Build
 CI (`.github/workflows/build.yml`) builds a release APK on every `v*` tag and attaches it to the GitHub Release. Locally: `flutter pub get && flutter build apk --release`. The APK is signed with the debug key (fine for sideloading).
