@@ -24,3 +24,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: basira-ai-${{ github.ref_name }}.apk
+          prerelease: true
+          body: |
+            EXPERIMENTAL. Not tested on a real phone and not tested with blind users. Do not call it fully accessible.
+            Navigation safety: guidance is approximate, GPS and compass can be wrong, it does not detect obstacles, does not guide street crossing, and does not replace a white cane, guide dog or companion. Directions pause with a spoken message when the GPS signal, compass or location permission is lost. Say stop (or press Stop guidance) to end it. Guidance only runs while the app is open.
+            Free only: no paid services. See README for the working, limited and not-done list.

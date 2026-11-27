@@ -226,6 +226,13 @@ String turnCue(double bearing, double? h) {
   return right ? tr('لف للخلف من ناحية اليمين.', 'Turn around, to your right.') : tr('لف للخلف من ناحية اليسار.', 'Turn around, to your left.');
 }
 
+/// Set while walking guidance is open; the voice command "stop guidance" calls it.
+VoidCallback? stopGuidance;
+
+String limitsLine() => tr(
+    'تنبيه قبل البدء: هذا التوجيه تقريبي، والموقع والبوصلة قد يخطئان. لا يكشف العوائق ولا يرشدك لعبور الشارع، ولا يغني عن العصا أو الكلب المرشد أو مرافق. هذه نسخة تجريبية لم تُختبر مع مكفوفين.',
+    'Before we start: this guidance is approximate, and GPS and compass can be wrong. It does not detect obstacles, does not guide you across streets, and does not replace a cane, guide dog or companion. This is an experimental version not yet tested with blind users.');
+
 /// Live walking guidance: announces turns and distance, arrival, using GPS and the compass.
 class GuidanceScreen extends StatefulWidget {
   const GuidanceScreen({super.key, required this.dest});
@@ -245,6 +252,11 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
   double? curH;
   StreamSubscription<CompassEvent>? compassSub;
   int offCount = 0;
+  DateTime lastFix = DateTime.now();
+  DateTime lastCompass = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime lastWarn = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? watchdog;
+  bool paused = false;
   DateTime lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime lastCue = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -252,8 +264,14 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
   void initState() {
     super.initState();
     compassSub = FlutterCompass.events?.listen((e) {
-      if (e.heading != null) curH = (e.heading! + 360) % 360;
+      if (e.heading != null) {
+        curH = (e.heading! + 360) % 360;
+        lastCompass = DateTime.now();
+      }
     });
+    stopGuidance = () {
+      if (mounted) Navigator.of(context).maybePop();
+    };
     _start();
   }
 
@@ -264,6 +282,7 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
   }
 
   Future<void> _start() async {
+    await _say(limitsLine());
     final p = await Geo.here();
     if (p == null) return _say(Geo.lastError);
     final d = widget.dest;
@@ -277,16 +296,32 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
       final total = r.fold<double>(0, (a, s) => a + s.meters);
       await _say(tr('المسار إلى ${d.name}: حوالي ${Geo.meters(total)} سيراً. ${steps.first.text}. ثم ${steps.length > 1 ? Geo.meters(steps.first.meters) : ''}.', 'Route to ${d.name}: about ${Geo.meters(total)} on foot. ${steps.first.text}. ${steps.length > 1 ? 'Then ${Geo.meters(steps.first.meters)}.' : ''}'));
     }
-    final h0 = curH ?? await heading();
+    final h0 = DateTime.now().difference(lastCompass).inSeconds < 5 ? curH : await heading();
     final tgt = steps.length > 1 ? steps[1] : null;
     final b0 = tgt != null ? Geo.bearing(p.latitude, p.longitude, tgt.lat, tgt.lon) : Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
     final c0 = turnCue(b0, h0);
     if (c0.isNotEmpty) await _say(c0);
-    sub = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5)).listen(_onPos);
+    sub = Geolocator.getPositionStream(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 5)).listen(_onPos, onError: (_) => _lost());
+    lastFix = DateTime.now();
+    watchdog = Timer.periodic(const Duration(seconds: 8), (_) => _watch());
   }
 
   Future<void> _onPos(Position p) async {
     if (arrived) return;
+    lastFix = DateTime.now();
+    final age = DateTime.now().difference(p.timestamp).inSeconds;
+    if (age > 15 || p.accuracy > 50) {
+      paused = true;
+      if (DateTime.now().difference(lastWarn).inSeconds > 20) {
+        lastWarn = DateTime.now();
+        await _say(tr('الإشارة ضعيفة، دقة الموقع ${p.accuracy.round()} متر. أوقفت التوجيه مؤقتاً. قف في مكان آمن وانتظر.', 'GPS signal is weak, accuracy ${p.accuracy.round()} meters. Directions are paused. Stop in a safe place and wait.'));
+      }
+      return;
+    }
+    if (paused) {
+      paused = false;
+      await _say(tr('عادت الإشارة. أكمل التوجيه.', 'Signal is back. Continuing guidance.'));
+    }
     final d = widget.dest;
     final toDest = Geo.dist(p.latitude, p.longitude, d.lat, d.lon);
     if (toDest < 25) {
@@ -317,7 +352,8 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
         return;
       }
     }
-    if (curH != null && p.speed > 0.4 && DateTime.now().difference(lastCue).inSeconds >= 8 && DateTime.now().difference(lastSpoke).inSeconds >= 5) {
+    final compassOk = DateTime.now().difference(lastCompass).inSeconds < 5;
+    if (curH != null && compassOk && p.speed > 0.4 && DateTime.now().difference(lastCue).inSeconds >= 8 && DateTime.now().difference(lastSpoke).inSeconds >= 5) {
       final tp = (idx + 1 < steps.length) ? steps[idx + 1] : null;
       final bt = tp != null ? Geo.bearing(p.latitude, p.longitude, tp.lat, tp.lon) : Geo.bearing(p.latitude, p.longitude, d.lat, d.lon);
       final diff = ((bt - curH! + 540) % 360 - 180).abs();
@@ -333,6 +369,36 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
       await _say(tr('باقي ${Geo.meters(toDest)}. الوجهة ${Geo.relative(b, h)}.', '${Geo.meters(toDest)} left. Destination is ${Geo.relative(b, h)}.'));
     }
     lastDist = toDest;
+  }
+
+  Future<void> _lost() async {
+    if (arrived) return;
+    paused = true;
+    await _say(tr('فقدت الموقع أو الإذن. أوقفت التوجيه. قف في مكان آمن، وتأكد أن الموقع مفعّل وأن الإذن مسموح.', 'Location or permission was lost. Guidance is stopped. Stop in a safe place and check that location is on and permitted.'));
+  }
+
+  Future<void> _watch() async {
+    if (arrived || !mounted) return;
+    final perm = await Geolocator.checkPermission();
+    final svc = await Geolocator.isLocationServiceEnabled();
+    if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever || !svc) {
+      if (DateTime.now().difference(lastWarn).inSeconds > 20) {
+        lastWarn = DateTime.now();
+        await _lost();
+      }
+      return;
+    }
+    if (DateTime.now().difference(lastFix).inSeconds > 25 && DateTime.now().difference(lastWarn).inSeconds > 25) {
+      lastWarn = DateTime.now();
+      paused = true;
+      await _say(tr('لم أستقبل موقعاً منذ ${DateTime.now().difference(lastFix).inSeconds} ثانية. التوجيه متوقف مؤقتاً. قف في مكان آمن.', 'No location for ${DateTime.now().difference(lastFix).inSeconds} seconds. Guidance is paused. Stop in a safe place.'));
+    }
+    if (curH == null || DateTime.now().difference(lastCompass).inSeconds > 15) {
+      if (DateTime.now().difference(lastWarn).inSeconds > 40) {
+        lastWarn = DateTime.now();
+        await _say(tr('البوصلة غير متاحة. لن أعطيك اتجاهات لف، فقط المسافة والخطوات.', 'The compass is not available. I will not give turn-to-face cues, only distance and route steps.'));
+      }
+    }
   }
 
   Future<void> _reroute(Position p) async {
@@ -353,6 +419,8 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
 
   @override
   void dispose() {
+    stopGuidance = null;
+    watchdog?.cancel();
     compassSub?.cancel();
     sub?.cancel();
     Voice.i.stop();
@@ -366,6 +434,14 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Semantics(liveRegion: true, child: Text(status.isEmpty ? tr('جاري تحديد المسار...', 'Preparing route...') : status, style: const TextStyle(fontSize: 24, height: 1.6))),
         const SizedBox(height: 16),
+        WideButton(icon: Icons.mic_rounded, label: tr('قل أمراً (مثل: وقف التوجيه)', 'Say a command (e.g. stop guidance)'), onTap: () async {
+          await Voice.i.stop();
+          final t = await Voice.i.listenOnce();
+          if (t == null || t.trim().isEmpty) return;
+          final r = await Commands.run(t);
+          if (r.isNotEmpty) await Voice.i.speak(r);
+        }),
+        const SizedBox(height: 10),
         WideButton(icon: Icons.replay_rounded, label: tr('كرر آخر توجيه', 'Repeat last instruction'), onTap: () => Voice.i.speak(status)),
         const SizedBox(height: 10),
         WideButton(icon: Icons.my_location_rounded, label: tr('كم باقي؟', 'How far is left?'), onTap: () async {
@@ -403,6 +479,10 @@ void registerNavCommands() {
             return '';
           }
         }
+      }
+      if (stopGuidance != null && has(n, ['وقف', 'الغي', 'انهي', 'خلاص', 'stop', 'cancel'])) {
+        stopGuidance!();
+        return tr('أوقفت التوجيه.', 'Guidance stopped.');
       }
       if (has(n, ['وصلني', 'خدني', 'عايز اروح', 'اريد ان اذهب', 'اروح', 'navigate to', 'take me to', 'guide me to', 'directions to', 'go to'])) {
         var dest = after(raw, n, ['وصلني الي', 'وصلني ل', 'وصلني', 'خدني الي', 'خدني ل', 'خدني', 'عايز اروح ل', 'عايز اروح', 'اروح الي', 'اروح ل', 'اروح', 'navigate to', 'take me to', 'guide me to', 'directions to', 'go to']);
