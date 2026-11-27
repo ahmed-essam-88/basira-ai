@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/commands.dart';
 import '../core/db.dart';
+import '../core/files.dart';
 import '../core/settings.dart';
 import '../core/vision.dart';
 import '../core/voice.dart';
@@ -56,6 +57,38 @@ class _ReadingScreenState extends State<ReadingScreen> {
     await _open(t.split('\n').first.trim().length > 30 ? t.substring(0, 30) : t.split('\n').first.trim(), t);
   }
 
+  Future<void> _arabic() async {
+    if (busy) return;
+    setState(() => busy = true);
+    await Voice.i.speak(tr('صوّر الصفحة العربية.', 'Photograph the Arabic page.'), remember: false);
+    final path = await Vision.i.capture();
+    if (path == null) {
+      if (mounted) setState(() => busy = false);
+      Voice.i.speak(tr('لم يتم التقاط صورة.', 'No photo taken.'));
+      return;
+    }
+    final t = await Files.arabicOcr(path);
+    if (mounted) setState(() => busy = false);
+    if (t.isEmpty) {
+      Voice.i.speak(tr('لم أتعرف على نص عربي. جرب إضاءة أفضل وصفحة مستقيمة.', 'No Arabic text recognised. Try better light and a straight page.'));
+      return;
+    }
+    await _open(tr('نص عربي', 'Arabic text'), t);
+  }
+
+  Future<void> _file() async {
+    if (busy) return;
+    setState(() => busy = true);
+    final r = await Files.pickAndRead();
+    if (mounted) setState(() => busy = false);
+    if (r == null) return;
+    if (r.$2.trim().isEmpty) {
+      Voice.i.speak(r.$1);
+      return;
+    }
+    await _open(r.$1, r.$2);
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppPage(
@@ -65,6 +98,10 @@ class _ReadingScreenState extends State<ReadingScreen> {
         WideButton(icon: Icons.photo_camera_rounded, label: tr('اقرأ صفحة بالكاميرا', 'Read a page with the camera'), onTap: _ocr),
         const SizedBox(height: 10),
         WideButton(icon: Icons.photo_library_rounded, label: tr('اقرأ من صورة في المعرض', 'Read from a gallery photo'), onTap: () => _ocr(gallery: true)),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.translate_rounded, label: tr('اقرأ صفحة عربية بالكاميرا (تجريبي)', 'Read an Arabic page with the camera (experimental)'), onTap: _arabic),
+        const SizedBox(height: 10),
+        WideButton(icon: Icons.description_rounded, label: tr('افتح ملف TXT أو EPUB أو PDF', 'Open a TXT, EPUB or PDF file'), onTap: _file),
         const SizedBox(height: 14),
         TextField(controller: ctl, minLines: 3, maxLines: 8, style: const TextStyle(fontSize: 18), decoration: InputDecoration(labelText: tr('الصق أو اكتب نصاً للقراءة', 'Paste or type text to read'))),
         const SizedBox(height: 8),
