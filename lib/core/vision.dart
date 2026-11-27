@@ -88,6 +88,7 @@ class Vision {
     final ar = Settings.i.ar;
     final img = await _decode(path);
     final w = img.width.toDouble();
+    final h = img.height.toDouble();
     final input = InputImage.fromFilePath(path);
 
     final det = ObjectDetector(options: ObjectDetectorOptions(mode: DetectionMode.single, classifyObjects: true, multipleObjects: true));
@@ -154,7 +155,6 @@ class Vision {
     if (targets.isEmpty) targets = [wanted.toLowerCase()];
     final img = await _decode(path);
     final w = img.width.toDouble();
-    final h = img.height.toDouble();
     final input = InputImage.fromFilePath(path);
     final det = ObjectDetector(options: ObjectDetectorOptions(mode: DetectionMode.single, classifyObjects: true, multipleObjects: true));
     final lab = ImageLabeler(options: ImageLabelerOptions(confidenceThreshold: 0.4));
