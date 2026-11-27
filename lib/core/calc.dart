@@ -3,7 +3,7 @@ import 'arabic.dart';
 /// Tiny safe arithmetic evaluator: + - * / ^ % and parentheses.
 class Calc {
   static String _words(String s) {
-    var t = normalize(westernDigits(s));
+    var t = normalize(westernDigits(s), keepMath: true);
     final map = <String, String>{
       'زائد': '+', 'زايد': '+', 'يضاف الي': '+', 'plus': '+', 'add': '+',
       'ناقص': '-', 'ناقصه': '-', 'minus': '-', 'subtract': '-',
@@ -13,7 +13,7 @@ class Calc {
     // longest keys first
     final keys = map.keys.toList()..sort((a, b) => b.length.compareTo(a.length));
     for (final k in keys) {
-      t = t.replaceAll(RegExp('(^| )${RegExp.escape(k)}( |\$)'), ' ${map[k]} ');
+      t = t.replaceAll(RegExp('(^| )${RegExp.escape(normalize(k))}( |\$)'), ' ${map[k]} ');
     }
     return t;
   }
