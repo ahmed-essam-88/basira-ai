@@ -11,6 +11,7 @@ import 'reading.dart';
 import 'nav_screen.dart';
 import 'apps.dart';
 import 'learn.dart';
+import 'models.dart';
 import 'sound.dart';
 import 'life.dart';
 import 'emergency.dart';
@@ -66,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
       BigTile(icon: Icons.school_rounded, label: tr('التعلم', 'Learning'), hint: tr('برايل وإيماءات القارئ الصوتي', 'Braille and screen reader gestures'), onTap: () => go(const LearnScreen())),
       BigTile(icon: Icons.emergency_rounded, label: tr('الطوارئ', 'Emergency'), hint: tr('اتصال بالإسعاف والشرطة وجهات الطوارئ', 'Call ambulance, police, emergency contacts'), color: const Color(0xFFFF5252), onTap: () => go(const EmergencyScreen())),
       BigTile(icon: Icons.apps_rounded, label: tr('الأدوات', 'Tools'), hint: tr('ملاحظات ومهام وتسوق وحاسبة ومحول وحالة الجهاز', 'Notes, tasks, shopping, calculator, converter, device status'), onTap: () => go(const ToolsScreen())),
+      BigTile(icon: Icons.download_for_offline_rounded, label: tr('النماذج بدون إنترنت', 'Offline models'), hint: tr('ما يعمل بدون إنترنت وتنزيل الترجمة', 'What works offline, translation download'), onTap: () => go(const ModelsScreen())),
       BigTile(icon: Icons.settings_rounded, label: tr('الإعدادات', 'Settings'), hint: tr('الصوت واللغة والتباين', 'Voice, language, contrast'), onTap: () => go(const SettingsScreen())),
       BigTile(icon: Icons.verified_user_rounded, label: tr('عن التطبيق والأمان', 'About and safety'), hint: tr('ما يعمل وما لا يعمل وتنبيهات الأمان', 'What works, limits, safety notes'), onTap: () => go(const AboutScreen())),
     ];
