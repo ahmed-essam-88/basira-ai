@@ -222,7 +222,7 @@ class GuidanceScreen extends StatefulWidget {
 }
 
 class _GuidanceScreenState extends State<GuidanceScreen> {
-  List<Step> steps = [];
+  List<RouteStep> steps = [];
   int idx = 0;
   StreamSubscription<Position>? sub;
   String status = '';
@@ -236,7 +236,7 @@ class _GuidanceScreenState extends State<GuidanceScreen> {
     _start();
   }
 
-  Future<void> _say(String t, {bool force = true}) async {
+  Future<void> _say(String t) async {
     if (mounted) setState(() => status = t);
     lastSpoke = DateTime.now();
     await Voice.i.speak(t);

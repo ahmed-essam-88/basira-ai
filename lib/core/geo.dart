@@ -14,8 +14,8 @@ class Place {
   double dist;
 }
 
-class Step {
-  Step(this.text, this.lat, this.lon, this.meters);
+class RouteStep {
+  RouteStep(this.text, this.lat, this.lon, this.meters);
   final String text;
   final double lat, lon, meters;
 }
@@ -121,18 +121,18 @@ class Geo {
   }
 
   /// Walking route from routing.openstreetmap.de (OSRM, free, best effort).
-  static Future<List<Step>?> route(double la1, double lo1, double la2, double lo2) async {
+  static Future<List<RouteStep>?> route(double la1, double lo1, double la2, double lo2) async {
     try {
       final r = await http.get(Uri.parse('https://routing.openstreetmap.de/routed-foot/route/v1/foot/$lo1,$la1;$lo2,$la2?overview=false&steps=true'), headers: _ua).timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) return null;
       final m = jsonDecode(r.body) as Map<String, dynamic>;
       final legs = ((m['routes'] as List).first as Map<String, dynamic>)['legs'] as List;
-      final steps = <Step>[];
+      final steps = <RouteStep>[];
       for (final st in (legs.first as Map<String, dynamic>)['steps'] as List) {
         final s = st as Map<String, dynamic>;
         final man = s['maneuver'] as Map<String, dynamic>;
         final loc = man['location'] as List;
-        steps.add(Step(_phrase(man['type']?.toString() ?? '', man['modifier']?.toString() ?? '', s['name']?.toString() ?? ''), (loc[1] as num).toDouble(), (loc[0] as num).toDouble(), (s['distance'] as num).toDouble()));
+        steps.add(RouteStep(_phrase(man['type']?.toString() ?? '', man['modifier']?.toString() ?? '', s['name']?.toString() ?? ''), (loc[1] as num).toDouble(), (loc[0] as num).toDouble(), (s['distance'] as num).toDouble()));
       }
       return steps;
     } catch (_) {

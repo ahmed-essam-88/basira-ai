@@ -9,6 +9,7 @@ import 'assistant.dart';
 import 'camera_screen.dart';
 import 'reading.dart';
 import 'nav_screen.dart';
+import 'life.dart';
 import 'emergency.dart';
 import 'settings_screen.dart';
 import 'tools.dart';
@@ -56,6 +57,7 @@ class _HomeScreenState extends State<HomeScreen> {
       BigTile(icon: Icons.photo_camera_rounded, label: tr('الكاميرا الذكية', 'Smart camera'), hint: tr('وصف المحيط وقراءة النص والألوان والمنتجات', 'Describe surroundings, read text, colours, products'), onTap: () => go(const CameraScreen())),
       BigTile(icon: Icons.menu_book_rounded, label: tr('القراءة', 'Reading'), hint: tr('قراءة الصفحات والنصوص', 'Read pages and text'), onTap: () => go(const ReadingScreen())),
       BigTile(icon: Icons.explore_rounded, label: tr('الملاحة', 'Navigation'), hint: tr('موقعي وأقرب صيدلية والتوجيه سيراً', 'My location, nearest pharmacy, walking guidance'), onTap: () => go(const NavScreen())),
+      BigTile(icon: Icons.home_work_rounded, label: tr('الجوال والحياة اليومية', 'Phone and daily life'), hint: tr('الطقس والصلاة والأدوية والمال والمنبه والكشاف', 'Weather, prayer, medicines, money, alarm, flashlight'), onTap: () => go(const LifeScreen())),
       BigTile(icon: Icons.emergency_rounded, label: tr('الطوارئ', 'Emergency'), hint: tr('اتصال بالإسعاف والشرطة وجهات الطوارئ', 'Call ambulance, police, emergency contacts'), color: const Color(0xFFFF5252), onTap: () => go(const EmergencyScreen())),
       BigTile(icon: Icons.apps_rounded, label: tr('الأدوات', 'Tools'), hint: tr('ملاحظات ومهام وتسوق وحاسبة ومحول وحالة الجهاز', 'Notes, tasks, shopping, calculator, converter, device status'), onTap: () => go(const ToolsScreen())),
       BigTile(icon: Icons.settings_rounded, label: tr('الإعدادات', 'Settings'), hint: tr('الصوت واللغة والتباين', 'Voice, language, contrast'), onTap: () => go(const SettingsScreen())),
