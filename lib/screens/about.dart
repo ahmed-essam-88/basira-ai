@@ -27,6 +27,7 @@ class AboutScreen extends StatelessWidget {
         Semantics(header: true, child: Text(tr('ما يعمل الآن', 'What works now'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800))),
         for (final r in rows)
           ListTile(leading: Text(r[0], style: const TextStyle(fontSize: 26)), title: Text(r[1], style: const TextStyle(fontSize: 18)), subtitle: r[2].isEmpty ? null : Text(r[2])),
+        ListTile(leading: const Icon(Icons.code), title: Text(tr('المطوّر', 'Developer'), style: const TextStyle(fontSize: 18)), subtitle: const Text('احمد عصام محمد توفيق حسن', style: TextStyle(fontSize: 18))),
         const SizedBox(height: 12),
         WideButton(icon: Icons.volume_up_rounded, label: tr('اقرأ لي هذا', 'Read this to me'), onTap: () => Voice.i.speak(rows.map((r) => r[1]).join('. '))),
       ]),
