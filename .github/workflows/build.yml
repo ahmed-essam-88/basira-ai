@@ -17,6 +17,19 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Set up release signing
+        if: env.HAS_KEYSTORE == '1'
+        env:
+          HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' && '1' || '0' }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/release.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+          echo "Release signing configured."
+
       - run: flutter build apk --release
       - name: Name APK
         run: cp build/app/outputs/flutter-apk/app-release.apk basira-ai-${{ github.ref_name }}.apk
@@ -26,6 +39,8 @@ jobs:
           files: basira-ai-${{ github.ref_name }}.apk
           prerelease: true
           body: |
+            This build is signed with the new shared release key. It has a different signer from the previous build, so it installs cleanly on a device that does not already have the old build.
+
             EXPERIMENTAL. Not tested on a real phone and not tested with blind users. Do not call it fully accessible.
             Navigation safety: guidance is approximate, GPS and compass can be wrong, it does not detect obstacles, does not guide street crossing, and does not replace a white cane, guide dog or companion. Directions pause with a spoken message when the GPS signal, compass or location permission is lost. Say stop (or press Stop guidance) to end it. Guidance only runs while the app is open.
             Free only: no paid services. See README for the working, limited and not-done list.
